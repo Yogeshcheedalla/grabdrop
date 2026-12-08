@@ -31,25 +31,25 @@
   <div class="wrap">
     <div class="hero">
       <h1>grabdrop</h1>
-      <p class="sub">Fist to grab a file, open hand to drop it — across any network.</p>
+      <p class="sub">Direct hand-to-hand: Fist on sender to grab, Open hand on receiver to catch — no codes needed.</p>
     </div>
 
     <div class="card" style="text-align:center">
       <h2 style="margin-top:0">Windows Desktop App</h2>
-      <p style="color:var(--muted)">No Python or setup required. Download and double-click <code>grabdrop.exe</code> on both laptops.</p>
+      <p style="color:var(--muted)">No Python, no setup, no room codes. Download and double-click <code>grabdrop.exe</code> on both laptops.</p>
       <a class="btn" id="dl-btn" href="https://github.com/Yogeshcheedalla/grabdrop/releases/latest/download/grabdrop.exe">Download grabdrop.exe</a>
       <div class="steps" style="text-align:left">
-        <div class="step"><strong>1. Receiver Laptop</strong>Open <code>grabdrop.exe</code>, click <b>Receive</b>, and note the Room Code.</div>
-        <div class="step"><strong>2. Sender Laptop</strong>Open <code>grabdrop.exe</code>, pick a file, enter the Room Code, and click <b>Send</b>.</div>
-        <div class="step"><strong>3. Gesture</strong>Make a <b>fist</b> to grab, then an <b>open hand</b> to drop!</div>
+        <div class="step"><strong>1. Sender Laptop</strong>Click <b>Pick File &amp; Grab (Fist)</b> and make a <b>fist</b> at your webcam.</div>
+        <div class="step"><strong>2. Receiver Laptop</strong>Click <b>Receive (Open Hand)</b> and show an <b>open hand</b> at the webcam.</div>
+        <div class="step"><strong>3. Done!</strong>The grabbed file drops straight into <code>Downloads\grabdrop</code>.</div>
       </div>
     </div>
 
     <div class="card">
-      <h2 style="margin-top:0">Or Receive in Browser</h2>
-      <p style="color:var(--muted)">Don't want to install anything on this device (laptop or phone)? Enter a Room Code below and leave this tab open.</p>
+      <h2 style="margin-top:0">Or Catch in Browser</h2>
+      <p style="color:var(--muted)">No install needed on this device (laptop or phone). Click <b>Listen</b> directly (leave tag blank for direct hand-to-hand).</p>
       <div class="row">
-        <input id="room" placeholder="ROOM CODE (e.g. DROP42)" maxlength="32" />
+        <input id="room" placeholder="Optional private tag (leave blank for direct)" maxlength="32" />
         <button class="btn" id="listen-btn">Listen</button>
       </div>
       <div class="status" id="status">Idle.</div>
@@ -97,11 +97,10 @@
         statusEl.textContent = "Stopped.";
         return;
       }
-      const room = roomEl.value.trim().toUpperCase();
-      if (!room) return;
+      const room = roomEl.value.trim().toUpperCase() || "AIR";
       btn.textContent = "Stop";
       statusEl.className = "status ok";
-      statusEl.textContent = `Listening on room ${room}...`;
+      statusEl.textContent = room === "AIR" ? "Listening (direct hand-to-hand)..." : `Listening on tag ${room}...`;
       pollOnce(room);
       timer = setInterval(() => pollOnce(room), 2000);
     };
