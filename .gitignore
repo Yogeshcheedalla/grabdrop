@@ -1,0 +1,9 @@
+.venv/
+build/
+dist/
+received/
+__pycache__/
+*.pyc
+*.spec
+cloud/.vercel/
+cloud/node_modules/

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>grabdrop — Gesture File Transfer</title>
+  <style>
+    :root { --bg: #0b1020; --card: #131a2e; --border: #253052; --text: #eef2ff; --muted: #94a3b8; --accent: #6366f1; --accent-h: #4f46e5; --ok: #22c55e; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+    .wrap { max-width: 680px; width: 100%; }
+    .hero { text-align: center; margin-bottom: 28px; }
+    h1 { font-size: 2.5rem; margin: 0 0 8px; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 1.05rem; margin: 0; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; margin-bottom: 18px; }
+    .btn { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; padding: 14px 24px; border-radius: 10px; border: 0; cursor: pointer; font-size: 1rem; transition: background .15s; }
+    .btn:hover { background: var(--accent-h); }
+    .btn-sec { background: #1e293b; }
+    .btn-sec:hover { background: #334155; }
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 16px; }
+    .step { background: #0f1629; border: 1px solid var(--border); border-radius: 10px; padding: 14px; font-size: 0.92rem; }
+    .step strong { display: block; margin-bottom: 4px; color: #c7d2fe; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    input { flex: 1; min-width: 160px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: #0b1020; color: var(--text); font-size: 1rem; text-transform: uppercase; }
+    .status { margin-top: 12px; font-size: 0.92rem; color: var(--muted); }
+    .status.ok { color: var(--ok); }
+    code { background: #0b1020; padding: 2px 6px; border-radius: 6px; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <h1>grabdrop</h1>
+      <p class="sub">Fist to grab a file, open hand to drop it — across any network.</p>
+    </div>
+
+    <div class="card" style="text-align:center">
+      <h2 style="margin-top:0">Windows Desktop App</h2>
+      <p style="color:var(--muted)">No Python or setup required. Download and double-click <code>grabdrop.exe</code> on both laptops.</p>
+      <a class="btn" id="dl-btn" href="https://github.com/Yogeshcheedalla/grabdrop/releases/latest/download/grabdrop.exe">Download grabdrop.exe</a>
+      <div class="steps" style="text-align:left">
+        <div class="step"><strong>1. Receiver Laptop</strong>Open <code>grabdrop.exe</code>, click <b>Receive</b>, and note the Room Code.</div>
+        <div class="step"><strong>2. Sender Laptop</strong>Open <code>grabdrop.exe</code>, pick a file, enter the Room Code, and click <b>Send</b>.</div>
+        <div class="step"><strong>3. Gesture</strong>Make a <b>fist</b> to grab, then an <b>open hand</b> to drop!</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">Or Receive in Browser</h2>
+      <p style="color:var(--muted)">Don't want to install anything on this device (laptop or phone)? Enter a Room Code below and leave this tab open.</p>
+      <div class="row">
+        <input id="room" placeholder="ROOM CODE (e.g. DROP42)" maxlength="32" />
+        <button class="btn" id="listen-btn">Listen</button>
+      </div>
+      <div class="status" id="status">Idle.</div>
+    </div>
+  </div>
+
+  <script>
+    let timer = null;
+    const roomEl = document.getElementById("room");
+    const btn = document.getElementById("listen-btn");
+    const statusEl = document.getElementById("status");
+
+    async function pollOnce(room) {
+      try {
+        const res = await fetch(`/api/poll?room=${encodeURIComponent(room)}`);
+        const data = await res.json();
+        if (data.transfer) {
+          const t = data.transfer;
+          statusEl.className = "status ok";
+          statusEl.textContent = `Received ${t.filename} (${t.sizeBytes} bytes) — downloading...`;
+          const a = document.createElement("a");
+          a.href = t.downloadUrl;
+          a.download = t.filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          await fetch("/api/ack", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ transferId: t.id })
+          });
+        }
+      } catch (e) {
+        statusEl.className = "status";
+        statusEl.textContent = "Polling error: " + e.message;
+      }
+    }
+
+    btn.onclick = () => {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+        btn.textContent = "Listen";
+        statusEl.className = "status";
+        statusEl.textContent = "Stopped.";
+        return;
+      }
+      const room = roomEl.value.trim().toUpperCase();
+      if (!room) return;
+      btn.textContent = "Stop";
+      statusEl.className = "status ok";
+      statusEl.textContent = `Listening on room ${room}...`;
+      pollOnce(room);
+      timer = setInterval(() => pollOnce(room), 2000);
+    };
+  </script>
+</body>
+</html>
