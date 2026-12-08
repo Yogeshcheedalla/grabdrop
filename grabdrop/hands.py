@@ -66,7 +66,12 @@ class GestureCamera:
             min_tracking_confidence=0.5,
         )
         self.landmarker = HandLandmarker.create_from_options(options)
-        self.cap = cv2.VideoCapture(camera_index)
+        if sys.platform == "win32":
+            self.cap = cv2.VideoCapture(camera_index, cv2.CAP_DSHOW)
+            if not self.cap.isOpened():
+                self.cap = cv2.VideoCapture(camera_index)
+        else:
+            self.cap = cv2.VideoCapture(camera_index)
         if not self.cap.isOpened():
             raise RuntimeError(
                 f"could not open camera {camera_index} - check OS camera "
@@ -76,8 +81,15 @@ class GestureCamera:
 
     def read(self) -> Tuple[str, Optional[List[Landmark]], object]:
         """Read one frame. Returns (pose, landmarks_or_None, bgr_frame)."""
-        ok, frame = self.cap.read()
-        if not ok:
+        import time
+
+        ok, frame = False, None
+        for _ in range(10):
+            ok, frame = self.cap.read()
+            if ok and frame is not None:
+                break
+            time.sleep(0.05)
+        if not ok or frame is None:
             raise RuntimeError("camera frame read failed")
         self._ts_ms += 33  # monotonic timestamps; ~30 fps assumption is fine
         rgb = self.cv2.cvtColor(frame, self.cv2.COLOR_BGR2RGB)

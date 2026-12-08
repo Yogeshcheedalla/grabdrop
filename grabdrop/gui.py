@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 import threading
 import time
 import tkinter as tk
@@ -60,11 +61,18 @@ class GrabDropApp:
         self.recv_btn.pack(side="left", expand=True, fill="x", padx=(0, 6))
 
         self.send_btn = tk.Button(
-            btn_row, text="Pick File & Grab (Fist)", command=self._start_send,
-            bg=accent, fg="#ffffff", font=("Segoe UI", 11, "bold"),
-            relief="flat", padx=16, pady=12, cursor="hand2"
+            btn_row, text="Pick File & Grab", command=self._start_send,
+            bg=accent, fg="#ffffff", font=("Segoe UI", 10, "bold"),
+            relief="flat", padx=10, pady=12, cursor="hand2"
         )
-        self.send_btn.pack(side="left", expand=True, fill="x", padx=(6, 0))
+        self.send_btn.pack(side="left", expand=True, fill="x", padx=(4, 4))
+
+        self.screen_btn = tk.Button(
+            btn_row, text="Grab Screen", command=self._start_send_screen,
+            bg="#0284c7", fg="#ffffff", font=("Segoe UI", 10, "bold"),
+            relief="flat", padx=10, pady=12, cursor="hand2"
+        )
+        self.screen_btn.pack(side="left", expand=True, fill="x", padx=(4, 0))
 
         opt_row = tk.Frame(af, bg=card)
         opt_row.pack(fill="x", pady=(12, 0))
@@ -135,6 +143,7 @@ class GrabDropApp:
         def update():
             self.recv_btn.configure(state="disabled" if running else "normal")
             self.send_btn.configure(state="disabled" if running else "normal")
+            self.screen_btn.configure(state="disabled" if running else "normal")
             self.room_entry.configure(state="disabled" if running else "normal")
             self.stop_btn.configure(state="normal" if running else "disabled")
         self.root.after(0, update)
@@ -223,11 +232,24 @@ class GrabDropApp:
         path = filedialog.askopenfilename(title="Choose a file to grab with grabdrop")
         if not path:
             return
+        self._run_send_worker(lambda: path, os.path.basename(path))
+
+    def _start_send_screen(self) -> None:
+        def capture_screen() -> str:
+            from PIL import ImageGrab
+
+            dest = os.path.join(tempfile.gettempdir(), f"grabdrop-screen-{int(time.time())}.png")
+            ImageGrab.grab().save(dest, "PNG")
+            return dest
+
+        self._run_send_worker(capture_screen, "current screen")
+
+    def _run_send_worker(self, get_file_fn, label: str) -> None:
         channel = self._channel()
         self._stop_event.clear()
         self._set_running(True)
         show = self.preview_var.get()
-        self._log(f"[send] Selected: {os.path.basename(path)}")
+        self._log(f"[send] Target: {label}")
         self._log("[send] Make a FIST in front of the webcam to grab & send!")
 
         def worker():
@@ -242,9 +264,10 @@ class GrabDropApp:
                     now = time.time()
 
                     if stable == FIST and now >= cooldown_until:
-                        self._log(f"[send] FIST -> GRABBED {os.path.basename(path)}! Uploading...")
+                        self._log(f"[send] FIST -> GRABBED {label}! Uploading...")
                         try:
-                            res = send_via_relay(channel, path)
+                            file_path = get_file_fn()
+                            res = send_via_relay(channel, file_path)
                             self._log(f"[send] READY IN AIR ({res['bytes']} bytes) — receiver can catch with OPEN HAND!")
                         except Exception as exc:
                             self._log(f"[send] failed: {exc}")
